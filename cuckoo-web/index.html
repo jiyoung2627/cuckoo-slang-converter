@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>뻐꾸기 · 한국어 신조어 변환기</title>
+  <meta name="description" content="신조어가 들어간 문장을 입력하면 말투를 살려 쉬운 말로 풀어 드려요.">
+  <link rel="icon" href="logo.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="data.js"></script>
+  <script defer src="tagger.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand">
+        <img src="logo.png" alt="" width="42" height="42">
+        <span>뻐꾸기</span>
+      </div>
+      <span class="dictionary" id="dictcount">사전 준비 중</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="title">
+      <div class="hero-copy">
+        <h1 id="title">어려운 신조어 ,<br><span>쉬운 말로 .</span></h1>
+        <p>신조어가 들어간 문장을 넣으면 말투를 살려 쉽게 풀어 드려요.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <span class="art-orbit"></span>
+        <img src="logo.png" alt="" width="146" height="146">
+        <span class="art-sparkle">✦</span>
+        <span class="art-dot"></span>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <section class="samples" aria-labelledby="samples-title">
+        <div class="samples-head">
+          <h2 id="samples-title">예문으로 바로 해보기</h2>
+          <button id="shuffle" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M21 4v6h-6"/>
+              <path d="M3 20v-6h6"/>
+              <path d="M19.4 14a8 8 0 0 1-13.2 3L3 14"/>
+              <path d="M4.6 10a8 8 0 0 1 13.2-3L21 10"/>
+            </svg>
+            다른 예문
+          </button>
+        </div>
+        <div id="chips"></div>
+      </section>
+
+      <section class="panel entry" aria-labelledby="input-title">
+        <div class="panel-heading">
+          <h2 id="input-title"><label for="input">원문 입력</label></h2>
+          <span id="count" class="count">0 / 500</span>
+        </div>
+        <textarea id="input" maxlength="500" rows="4"
+          placeholder="예) 시험 전날 놀았더니 스불재야"></textarea>
+        <div class="actions">
+          <button id="go" type="button">풀이하기</button>
+        </div>
+      </section>
+
+
+      <section class="panel answer" id="answer" aria-labelledby="result-title" aria-live="polite">
+        <div class="panel-heading">
+          <h2 id="result-title">풀이 결과</h2>
+          <span class="mode-wrap">
+            <small id="mode"></small>
+            <small id="mode-new" hidden title="아직 사전에 없는, 막 생긴 듯한 말"></small>
+          </span>
+        </div>
+        <div class="result-body">
+          <div class="empty-icon" aria-hidden="true"><span></span><span></span><span></span></div>
+          <p id="output" class="empty">풀이 결과가 여기에 표시돼요.</p>
+        </div>
+        <div class="result-actions">
+          <button id="copy" type="button" hidden>결과 복사</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="notes" aria-live="polite"></div>
+    <section id="words" aria-live="polite"></section>
+
+    <details class="how">
+      <summary>뻐꾸기는 어떻게 바꾸나요?</summary>
+      <ul>
+        <li>문장을 앞뒤로 읽고 어디가 신조어인지 찾아요. <b>오운완완완</b>이나 <b>갓생생생</b>처럼 모양이 바뀐 말도 찾아요.</li>
+        <li>같은 말이라도 문맥을 보고 판단해요. <b>라떼는 말이야</b>의 라떼는 바꾸고, <b>라떼 한 잔</b>의 라떼는 그대로 둬요.</li>
+        <li>뜻이 둘인 말은 문맥으로 골라요. <b>힐 좀 줘</b>는 회복, <b>힐 신고</b>는 하이힐이에요.</li>
+        <li>누군가를 깎아내리는 말이나 조심해야 할 말인지도 모델이 판단해서 알려 줘요.</li>
+        <li>모델이 찾은 자리는 사전이 쉬운 말로 바꾸고, 바뀐 말에 맞춰 조사도 다듬어요. 사전에 없는 말은 바꾸지 않고 알려 줘요.</li>
+      </ul>
+    </details>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+
+  <footer class="shell footer">
+    <p>뻐꾸기 <span>· 한국어 신조어 변환기</span></p>
+    <p>신조어의 쓰임은 사람과 상황에 따라 다를 수 있어요.</p>
+  </footer>
+</body>
+</html>
