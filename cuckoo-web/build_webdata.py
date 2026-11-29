@@ -16,7 +16,13 @@ def main():
     for r in rows:
         note = (r.get("note") or "").strip()
         mod = (r.get("modifier") or "").strip()      # 꾸밈 형태 ('장원영 케이크' → '아주 예쁜 케이크')
-        words[r["slang"]] = [r["standard"], note, mod] if mod else ([r["standard"], note] if note else r["standard"])
+        verb = (r.get("verb") or "").strip()     # 동사 형태 ('손절했어' → '관계를 정리했어')
+        if verb:
+            words[r["slang"]] = [r["standard"], note, mod, verb]
+        elif mod:
+            words[r["slang"]] = [r["standard"], note, mod]
+        else:
+            words[r["slang"]] = [r["standard"], note] if note else r["standard"]
     out = {"words": words, "ambiguous": {r["slang"]: r["standard"] for r in amb}}
     js = ("// data.js — 사전 데이터. 직접 고치지 말고 build_webdata.py 를 다시 돌리세요.\n"
           "window.CUCKOO_DATA = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n")

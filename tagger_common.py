@@ -50,6 +50,14 @@ def attach_josa(std, rest):
     return rest
 
 
+def load_verbs(path=None):
+    """사전의 동사형: {신조어: 동사 어간}  ('손절했어' → '관계를 정리했어', '읽씹당했어' → '메시지를 읽고 무시당했어')"""
+    path = path or os.path.join(DATA, "lexicon.csv")
+    with open(path, encoding="utf-8") as f:
+        return {r["slang"]: (r.get("verb") or "").strip()
+                for r in csv.DictReader(f) if (r.get("verb") or "").strip()}
+
+
 def load_modifiers(path=None):
     """사전의 꾸밈 형태: {신조어: 꾸밈형}  ('장원영 케이크' → '아주 예쁜 케이크')"""
     path = path or os.path.join(DATA, "lexicon.csv")
@@ -80,6 +88,10 @@ def use_modifier(text, e):
 
 
 VERB_TAIL = ("하", "해", "했", "할", "한", "함", "합")
+VERB_SPACED = ("하", "해", "했")
+CHI_TO_HA = {"치": "하", "쳐": "해", "쳤": "했", "칠": "할", "친": "한", "침": "함", "칩": "합"}   # '손절치다' = '손절하다'
+INTENS = ("개", "핵", "존")   # 신조어 앞에 붙는 강조 접두어 ('개밤티')
+PERSON_END = ("쟁이",)   # 사람을 가리키는 표준어는 띄어 쓴 '하다' 앞에서 동사형으로
 
 
 def replace_spans(text, items):
@@ -89,9 +101,21 @@ def replace_spans(text, items):
         s, e, std = it[0], it[1], it[2]
         mod = it[3] if len(it) > 3 else ""
         verb = it[4] if len(it) > 4 else ""
+        if s > 0 and out[s - 1] in INTENS and (s == 1 or out[s - 2].isspace()):
+            # '개밤티다' → '정말 못생긴 모습이다' (앞에 붙은 강조 접두어는 '정말'로)
+            s -= 1
+            std = "정말 " + std
+            mod = "정말 " + mod if mod else ""
+            verb = "정말 " + verb if verb else ""
         j = token_end(out, e)
-        if verb and out[e:j].startswith(VERB_TAIL):
+        if verb and out[e:e + 1] in CHI_TO_HA:
+            out = out[:s] + verb + CHI_TO_HA[out[e]] + out[e + 1:]   # '손절치지 마' → '관계를 정리하지 마'
+            continue
+        if verb and out[e:j].startswith(VERB_TAIL + ("당",)):   # '읽씹당했어' → '메시지를 읽고 무시당했어
             out = out[:s] + verb + out[e:]      # '궁예하는' → '근거 없이 추측하는', '손민수했지' → '따라했지'
+            continue
+        if verb and std.endswith(PERSON_END) and j == e and out[e:e + 1] == " " and out[e + 1:].startswith(VERB_SPACED):
+            out = out[:s] + verb + out[e:]      # '손민수 하지 마' → '따라 하지 마' ('따라쟁이 하지 마'는 어색)
             continue
         if mod and j == e and use_modifier(out, e):
             out = out[:s] + mod + out[e:]

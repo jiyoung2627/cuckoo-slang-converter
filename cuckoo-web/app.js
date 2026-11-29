@@ -105,11 +105,13 @@
   var TABLE = {};
   var NOTE = {};
   var MOD = {};                     /* 꾸밈 형태: 뒤에 명사가 오면 이걸로 ('장원영 케이크' → '아주 예쁜 케이크') */
+  var VERB = {};                    /* 동사 형태: '손절했어' → '관계를 정리했어' */
   Object.keys(D.words).forEach(function (w) {
     var v = D.words[w];
     var std = (typeof v === "string") ? v : v[0];
     var note = (typeof v === "string") ? "" : v[1];
     if (typeof v !== "string" && v[2]) MOD[w] = v[2];
+    if (typeof v !== "string" && v[3]) VERB[w] = v[3];
     if (!(key(w) in TABLE)) TABLE[key(w)] = w;
     NOTE[w] = note;
     D.words[w] = std;
@@ -411,7 +413,7 @@
     }
     var sl = dictLookup(surface);
     if (sl) return { slang: sl, standard: D.words[sl], dictNote: NOTE[sl] || "", modifier: MOD[sl] || "",
-                     sense: null, senses: 1 };
+                     verb: VERB[sl] || "", sense: null, senses: 1 };
     return null;
   }
   function candidateBounds(chars, s, e) {     /* 모델이 고른 어절 안에서 정확한 끝자리는 사전이 맞춘다 */
@@ -434,8 +436,14 @@
       });
     }
     out.push([s, e]);
+    /* 앞에 강조 접두어가 붙은 경우: '개밤티다' → '밤티' */
+    out.slice().forEach(function (b) {
+      if (INTENS.indexOf(chars[b[0]]) >= 0 && b[1] - b[0] >= 3 && (b[0] === 0 || isSpace(chars[b[0] - 1]))) out.push([b[0] + 1, b[1]]);
+    });
     return out;
   }
+  var INTENS = ["개", "핵", "존"];
+  var CHI_TO_HA = { "치": "하", "쳐": "해", "쳤": "했", "칠": "할", "친": "한", "침": "함", "칩": "합" };
   function wordStem(chars, s, e) {
     var ts = s; while (ts > 0 && !isSpace(chars[ts - 1])) ts--;
     var te = e; while (te < chars.length && !isSpace(chars[te])) te++;
@@ -506,14 +514,26 @@
     /* 뒤에서부터 바꾼다 */
     var outChars = chars.slice();
     hits.slice().sort(function (a, b) { return b.s - a.s; }).forEach(function (h) {
+      if (h.s > 0 && INTENS.indexOf(outChars[h.s - 1]) >= 0 && (h.s === 1 || isSpace(outChars[h.s - 2]))) {
+        /* '개밤티다' → '정말 못생긴 모습이다' */
+        h.s -= 1; h.standard = "정말 " + h.standard;
+        if (h.modifier) h.modifier = "정말 " + h.modifier;
+        if (h.verb) h.verb = "정말 " + h.verb;
+      }
       var j = h.e; while (j < outChars.length && !isSpace(outChars[j])) j++;
+      if (h.verb && CHI_TO_HA[outChars[h.e]]) {   /* '손절치지 마' → '관계를 정리하지 마' */
+        outChars = outChars.slice(0, h.s).concat(Array.from(h.verb + CHI_TO_HA[outChars[h.e]]), outChars.slice(h.e + 1));
+        h.replacement = h.standard = h.verb;
+        return;
+      }
       if (h.modifier && j === h.e && useModifier(outChars, h.e)) {
         outChars = outChars.slice(0, h.s).concat(Array.from(h.modifier), outChars.slice(h.e));
         h.replacement = h.standard = h.modifier;
         return;
       }
       var rest = outChars.slice(h.e, j).join("");
-      if (h.verb && /^[하해했할한함합]/.test(rest)) {   /* '궁예하는' → '근거 없이 추측하는' */
+      if (h.verb && (/^[하해했할한함합당]/.test(rest) ||
+                     (/쟁이$/.test(h.standard) && j === h.e && isSpace(outChars[j] || "") && /^[하해했]/.test(outChars[j + 1] || "")))) {   /* '손민수 하지 마' → '따라 하지 마' */   /* '궁예하는' → '근거 없이 추측하는' */
         outChars = outChars.slice(0, h.s).concat(Array.from(h.verb), outChars.slice(h.e));
         h.replacement = h.standard = h.verb;
         return;

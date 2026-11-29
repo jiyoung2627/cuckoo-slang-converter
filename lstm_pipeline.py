@@ -20,7 +20,7 @@ import sys
 import numpy as np
 
 from matcher import JOSA, PUNCT, Converter, edit_distance, norm_key, to_jamo
-from tagger_common import (VERB_TAIL, NOTE_NAMES, CandidateScanner, load_context_words, load_modifiers,
+from tagger_common import (VERB_TAIL, NOTE_NAMES, CandidateScanner, load_context_words, load_modifiers, load_verbs, INTENS,
                            replace_spans)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -38,6 +38,7 @@ class LSTMConverter:
             else Converter(fuzzy=True)
         self.ctx = load_context_words()
         self.mods = load_modifiers()
+        self.verbs = load_verbs()
         self.ctx_key = {norm_key(w): w for w in self.ctx}
         # 사전 힌트: 모델이 학습 때 받은 것과 똑같이 계산한다
         self.scanner = CandidateScanner(list(self.dict.lex) + list(self.ctx))
@@ -79,7 +80,7 @@ class LSTMConverter:
             return w, std, note, (pick if len(senses) > 1 else None)
         sl = self.lookup(surface)
         if sl:
-            self._mod, self._verb = self.mods.get(sl, ""), ""
+            self._mod, self._verb = self.mods.get(sl, ""), self.verbs.get(sl, "")
             return sl, self.dict.lex[sl], self.dict.notes.get(sl, ""), None
         return None, None, None, None
 
@@ -135,6 +136,8 @@ class LSTMConverter:
                     out.append((ts, nce - len(jo)))
         # ③ 모델이 표시한 구간 그대로
         out.append((s, e))
+        # ④ 앞에 강조 접두어가 붙은 경우: '개밤티다' → '밤티'
+        out += [(a + 1, b) for a, b in out if text[a] in INTENS and b - a >= 3 and (a == 0 or text[a - 1].isspace())]
         return out
 
     @staticmethod

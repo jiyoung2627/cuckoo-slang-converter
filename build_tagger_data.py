@@ -11,6 +11,7 @@
   data/context_templates_gen.txt  위 예문을 상황·대상 조합으로 늘린 것 (학습 전용, gen_context_examples.py)
   data/frame_sentences.txt  사전 단어를 일상 말투 틀에 넣은 문장 (학습 전용, gen_frame_sentences.py)
   data/note_sentences.txt   비하·주의 표현 예문 (직접 작성, 학습 전용)
+  data/extra_sentences.txt  인식이 약했던 단어 예문 (직접 작성, 학습 전용: 싹싹김치·막나귀·줴줴·밤티·읽씹·손절 …)
   data/new_slang.txt        사전에 없는 신조어 예문 (gen_new_slang.py, 단어 단위로 학습/시험 분리)
   data/carriers.txt          평범한 문장 (예문 앞뒤에 붙여 문맥을 다양하게)
 
@@ -25,7 +26,7 @@ import re
 from collections import Counter
 
 from tagger_common import (DATA, NOTE_ID, Converter, exact_scan, find_gold_spans,
-                           load_context_words, load_lexicon, load_modifiers, replace_spans)
+                           load_context_words, load_lexicon, load_modifiers, load_verbs, replace_spans)
 
 OUT = os.path.join(DATA, "tagger")
 SEED = 7
@@ -80,6 +81,7 @@ def main():
     lex, notes = load_lexicon(with_notes=True)
     ctx = load_context_words()
     mods = load_modifiers()
+    verbs = load_verbs()
     conv = Converter(fuzzy=False)
     rows = list(csv.DictReader(open(os.path.join(DATA, "parallel.csv"), encoding="utf-8")))
 
@@ -139,7 +141,7 @@ def main():
         if identity and silver:
             stat["identity_had_slang"] += 1
         # 정답 문장은 지금 사전의 표준어로 다시 만든다 (고친 표준어·보조 라벨 반영)
-        tgt = replace_spans(src, [(s0, e0, lex[sl], mods.get(sl, "")) for s0, e0, sl in gold + silver])
+        tgt = replace_spans(src, [(s0, e0, lex[sl], mods.get(sl, ""), verbs.get(sl, "")) for s0, e0, sl in gold + silver])
         add(split, src, spans, tgt, r["origin"], {"variant": r["variant"]})
 
         # 표준어 쪽 문장도 "바꿀 말 없음" 예시로 (학습에만, 절반)
@@ -179,8 +181,8 @@ def main():
     # ── 2-2) 실제 말투 틀로 만든 문장 (data/frame_sentences.txt, 학습에만)
     n_frame = 0
     frame_lines = []
-    for fn in ("frame_sentences.txt", "note_sentences.txt"):
-        frame_lines += list(open(os.path.join(DATA, fn), encoding="utf-8")) * (2 if fn == "note_sentences.txt" else 1)
+    for fn in ("frame_sentences.txt", "note_sentences.txt", "extra_sentences.txt"):
+        frame_lines += list(open(os.path.join(DATA, fn), encoding="utf-8")) * (1 if fn == "frame_sentences.txt" else 2)
     for line in frame_lines:
         line = line.rstrip("\n")
         if not line or line.startswith("#"):
@@ -198,7 +200,7 @@ def main():
                 continue
             both = sorted(gold + silver)
             spans = [(a, b, sl, NOTE_ID[notes.get(sl, "")], 0) for a, b, sl in both]
-            tgt = replace_spans(text, [(a, b, lex[sl], mods.get(sl, "")) for a, b, sl in both])
+            tgt = replace_spans(text, [(a, b, lex[sl], mods.get(sl, ""), verbs.get(sl, "")) for a, b, sl in both])
             add("train", text, spans, tgt, "frame")
             n_frame += 1
     stat["frame"] = n_frame
@@ -219,7 +221,7 @@ def main():
                       if all(x[1] <= g[0] or x[0] >= g[1] for g in gold)]
             spans = [(a, b, word, NOTE_ID[note], 0) for a, b in ms] + \
                     [(a, b, sl, NOTE_ID[notes.get(sl, "")], 0) for a, b, sl in silver]
-            tgt = replace_spans(text, [(a, b, lex[sl], mods.get(sl, "")) for a, b, sl in silver])
+            tgt = replace_spans(text, [(a, b, lex[sl], mods.get(sl, ""), verbs.get(sl, "")) for a, b, sl in silver])
             add(split, text, sorted(spans), tgt, "newslang", {"word": word})
             n_new[split] += 1
     stat["newslang"] = dict(n_new)
